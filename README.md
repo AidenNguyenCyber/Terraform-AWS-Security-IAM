@@ -1,15 +1,15 @@
 # AWS Security and Identity Management with Terraform
 
 **S3 access protection · IAM users and policies · policy attachments · Secrets Manager**  
-KodeKloud — Nautilus DevOps hands-on Terraform labs
+KodeKloud: Nautilus DevOps hands-on Terraform labs
 
 ![Capybara-themed AWS Security and IAM with Terraform cover](images/security-iam-capybara-cover.jpg)
 
-## Project Overview
+## Overview
 
 I completed **five independent Terraform labs** focused on AWS security and identity administration. The exercises covered keeping an S3 bucket private, creating an IAM user, defining a custom EC2 viewing policy, storing an application secret, and attaching an existing policy to an existing IAM user.
 
-The common goal was to manage security-related resources through Infrastructure as Code (IaC) instead of setting everything up manually in the AWS Console. Each lab used its own configuration and verification; **these were not one connected deployment**, and the users and policies in different labs should not be treated as the same resources.
+I managed each set of resources through its own Terraform configuration. The labs were separate: the users and policies in one exercise were not reused in the others.
 
 **Tools:** Terraform · AWS provider · Amazon S3 · AWS IAM · AWS Secrets Manager · HCL · `jsonencode`
 
@@ -25,7 +25,7 @@ The common goal was to manage security-related resources through Infrastructure 
 
 ![Conceptual overview of five separate Terraform AWS security and IAM exercises](images/security-iam-five-lab-overview.png)
 
-*The diagram is a summary of the five labs, not an architecture for a single connected environment. Screenshots below show the actual Terraform deployment output.*
+*The diagram groups the five exercises. Each section below includes its Terraform deployment output.*
 
 ## Deployment Approach
 
@@ -37,9 +37,9 @@ terraform plan
 terraform apply
 ```
 
-`init` prepared the working directory and provider; `plan` showed the proposed resource changes; and `apply` executed the configuration after approval. I reviewed the proposed changes before applying them and checked the completion output afterward. The code excerpts below focus on the resources that mattered in each exercise rather than repeating the entire setup process five times.
+`init` prepared the working directory and provider; `plan` showed the proposed resource changes; and `apply` executed the configuration after approval. I reviewed the proposed changes before applying them and checked the completion output afterward. The code excerpts below show the resources used in each exercise.
 
-## 1. Protect an S3 Bucket from Public Access — Lab 13
+## 1. Protect an S3 Bucket from Public Access: Lab 13
 
 **Scenario:** The Nautilus team needed private storage for internal files and wanted to reduce the risk of accidentally exposing an S3 bucket to the public.
 
@@ -60,13 +60,13 @@ resource "aws_s3_bucket_public_access_block" "datacenter" {
 }
 ```
 
-The `bucket` reference connects the public-access settings to the bucket created by the first resource. Using a reference avoids manually copying the bucket identifier into the second resource. The four controls cover public ACLs and public bucket policies rather than relying on a single setting. For example, `block_public_acls` prevents new public ACLs, while `ignore_public_acls` prevents public ACLs from granting access. The policy-related settings similarly help prevent or restrict public bucket policies. These are protective guardrails; they are not the same as designing and testing every permitted private access path.
+The `bucket` reference connects the public-access settings to the bucket created by the first resource. Using a reference avoids manually copying the bucket identifier into the second resource. The four controls cover public ACLs and public bucket policies rather than relying on a single setting. For example, `block_public_acls` prevents new public ACLs, while `ignore_public_acls` prevents public ACLs from granting access. The policy-related settings similarly help prevent or restrict public bucket policies. Private access still needs its own permissions and testing.
 
 ![Terraform confirms the S3 bucket and public access block resources were created](images/01-s3-public-access-block.png)
 
-**Verified:** Terraform reported **2 resources added**: the S3 bucket and its public-access block. All four settings were defined as `true`. This lab did **not** include an independent test of anonymous access or the contents of the bucket.
+**Result:** Terraform reported **2 resources added**: the S3 bucket and its public-access block. All four settings were defined as `true`. This lab did **not** include an independent test of anonymous access or the contents of the bucket.
 
-## 2. Provision an IAM User — Lab 14
+## 2. Provision an IAM User: Lab 14
 
 **Scenario:** The DevOps team needed a repeatable way to create AWS identities as its cloud environment expanded.
 
@@ -78,13 +78,13 @@ resource "aws_iam_user" "jim" {
 }
 ```
 
-This was a focused exercise in identity provisioning. The `jim` label is Terraform's internal resource name; `iamuser_jim` is the username created in IAM. Terraform can manage the identity as a resource even though the user is not yet able to sign in or call AWS APIs. That distinction helps avoid assuming an account is usable simply because the creation step succeeded.
+The `jim` label identifies the resource inside Terraform; `iamuser_jim` is its AWS username. At this point I had created the identity without credentials or permissions, so it was not ready to sign in or use AWS APIs.
 
 ![Terraform apply confirms creation of iamuser_jim](images/02-iam-user-creation.png)
 
-**Verified:** Terraform reported **1 resource added**, creating the IAM user. The exercise did not configure a console password, access keys, or permissions. Creating an identity and granting it access are separate administrative tasks.
+**Result:** Terraform reported **1 resource added**, creating the IAM user. The exercise did not configure a console password, access keys, or permissions. Creating an identity and granting it access are separate administrative tasks.
 
-## 3. Define a Custom IAM Viewing Policy — Lab 16
+## 3. Define a Custom IAM Viewing Policy: Lab 16
 
 **Scenario:** Some users need to inspect EC2 resources for operational work without being able to launch, change, or delete instances.
 
@@ -114,9 +114,9 @@ resource "aws_iam_policy" "james" {
 
 ![Terraform confirms successful creation of the custom IAM policy](images/03-iam-read-only-policy.png)
 
-**Verified:** Terraform reported **1 resource added** for `iampolicy_james`. The policy was **created but not attached** to a user, group, or role in this lab, and no effective-permission test was performed.
+**Result:** Terraform reported **1 resource added** for `iampolicy_james`. The policy was **created but not attached** to a user, group, or role in this lab, and no effective-permission test was performed.
 
-## 4. Store a Secret in AWS Secrets Manager — Lab 24
+## 4. Store a Secret in AWS Secrets Manager: Lab 24
 
 **Scenario:** Application credentials should have a dedicated storage location instead of being kept in ordinary application configuration files.
 
@@ -137,17 +137,17 @@ resource "aws_secretsmanager_secret_version" "datacenter" {
 }
 ```
 
-*The password is intentionally redacted in this published example; the lab used a supplied value. This excerpt is for documentation, not a production-ready credential-handling pattern.*
+*The lab used a supplied password, replaced here with `<REDACTED>`. This example records the exercise; real deployments need protected secret inputs and state.*
 
 The `aws_secretsmanager_secret` resource establishes the named secret, while `aws_secretsmanager_secret_version` stores its value. The `secret_id` reference links them, and `jsonencode` produces the structured secret string.
 
 ![Terraform confirms creation of a Secrets Manager secret and its version](images/04-secrets-manager-deployment.png)
 
-**Verified:** Terraform reported **2 resources added**: the secret and secret version. This does not demonstrate application retrieval, credential rotation, or an IAM access policy for the secret.
+**Result:** Terraform reported **2 resources added**: the secret and secret version. Application retrieval, rotation, and the secret's IAM access policy were not verified in the saved results.
 
-**Security lesson:** Putting a password in Terraform configuration can still expose it through Terraform state, even when the destination is Secrets Manager. Sensitive state files and real credentials should not be committed to a public repository. A production workflow should use appropriately protected secret inputs, access controls, and state storage. Marking an input variable as `sensitive` may suppress its display in some Terraform output, but it does **not**, by itself, remove the value from Terraform state. The lab demonstrated secret creation rather than a complete secure-secret lifecycle.
+**Security lesson:** Putting a password in Terraform configuration can still expose it through Terraform state, even when the destination is Secrets Manager. Sensitive state files and real credentials should not be committed to a public repository. A production workflow should use appropriately protected secret inputs, access controls, and state storage. Marking an input variable as `sensitive` may suppress its display in some Terraform output, but it does **not**, by itself, remove the value from Terraform state. Secret retrieval and rotation would need separate exercises.
 
-## 5. Attach an IAM Policy to an Existing User — Lab 27
+## 5. Attach an IAM Policy to an Existing User: Lab 27
 
 **Scenario:** An IAM user and a policy already existed, but the organization still needed to associate the policy with that user.
 
@@ -164,27 +164,27 @@ In this lab, those references resolved to **`iamuser_mariyam`** and **`iampolicy
 
 ![Terraform confirms an IAM policy attachment to the existing IAM user](images/05-policy-attachment.png)
 
-**Verified:** Terraform reported **1 resource added, 0 changed, 0 destroyed** for the attachment. This is a separate exercise from Lab 16: **`iampolicy_james` was not attached to `iamuser_mariyam`**.
+**Result:** Terraform reported **1 resource added, 0 changed, 0 destroyed** for the attachment. This is a separate exercise from Lab 16: **`iampolicy_james` was not attached to `iamuser_mariyam`**.
 
-The existing policy in this lab used `ec2:Read*`; that does not provide the usual `ec2:Describe*` permissions for reviewing EC2 resources. The attachment itself succeeded, but effective EC2 read-only access was **not** tested or established by the evidence.
+The existing policy in this lab used `ec2:Read*`; that does not provide the usual `ec2:Describe*` permissions for reviewing EC2 resources. The attachment succeeded. I did not test the user's effective EC2 access.
 
 ---
 
 ## Results and Lessons Learned
 
-These exercises gave me practice with three distinct parts of AWS administration: **protecting resources**, **creating identities and permissions**, and **connecting Terraform-managed resources**. The practical lessons were:
+I practiced S3 access settings, IAM identities and permissions, and resource references. The points I would check first on another run are:
 
 - **Creation is not the same as access.** An IAM user can exist without credentials or permissions, and an IAM policy can exist without being attached to anyone.
 - **Resource references reduce manual mistakes.** Linking S3 settings, secret versions, and IAM attachments to their parent resources helped Terraform identify the correct target.
 - **Security requires more than successful provisioning.** Block Public Access settings, policy definitions, and stored secrets need further access testing before they can be considered production-ready.
-- **A successful `terraform apply` is specific evidence.** It confirms Terraform reported the requested changes; it does not prove every downstream security outcome.
+- **Follow configuration with access tests.** After applying a change, test the intended user or application and check that unwanted access is denied.
 
-### Verification Boundaries
+### Checks still needed
 
-All five screenshots show successful Terraform apply results. They do **not** prove S3 anonymous-access testing, IAM permission simulation, secret retrieval or rotation, or a larger integrated security deployment. The labs did not measure reduced risk or administration time. The public repository deliberately contains neither actual passwords nor Terraform state files.
+The screenshots record successful Terraform applies. The screenshots do not include anonymous-access checks, IAM permission simulation, secret retrieval or rotation, or validation of an integrated deployment. Risk reduction and administration time were not measured. Real passwords and Terraform state files are excluded from this repository.
 
-## Operational Relevance
+## Applying this to another environment
 
-Standardizing these controls with Terraform can make security configurations easier to review and reproduce. In an operational environment, IAM policies would need permission testing, secrets would need carefully controlled access and rotation, and S3 settings would be checked against the organization's access requirements. These labs provided the foundation for those workflows, rather than claiming to implement them end to end.
+I would reuse the resource patterns, then test them against the new environment's requirements: the IAM actions each user needs, who can retrieve a secret, how it is rotated, and which S3 access paths should work. Those operational checks go beyond the resource-creation tasks completed here.
 
 **Skills practiced:** Terraform · AWS S3 · Block Public Access · AWS IAM · IAM Policies · Policy Attachments · AWS Secrets Manager · `jsonencode` · Infrastructure as Code · AWS Resource Dependencies
